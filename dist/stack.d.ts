@@ -1,14 +1,19 @@
 /**
  * @typedef {Object} StackOptions
- * @property {('FIFO'|'LIFO')}    [type='FIFO']      Stack order. `'FIFO'` (default) or `'LIFO'`. Argument is case-insensitive.
+ * @property {('FIFO'|'LIFO')}    [type='FIFO']      Stack order. `'FIFO'` (default) or `'LIFO'`. Case-insensitive at runtime.
  * @property {number|false}       [limit=false]      Maximum number of items. `false` (default) means no limit.
  * @property {('full'|'update')}  [onLimit='update'] Behaviour when the limit is reached:
- *                                                     - `'full'`:   stop accepting new values once the stack is full.
- *                                                     - `'update'`: drop the oldest items to make room; the evicted items are returned from `push`.
+ *                                                     - `'full'`:   stop accepting new values once the stack is full; extra values are dropped.
+ *                                                     - `'update'`: evict the next-out items to make room for incoming ones
+ *                                                       (FIFO: the oldest items; LIFO: the most recently pushed items).
+ *                                                       The evicted items are returned from `push`.
+ *                                                     In both modes, when a single `push` brings more values than `limit`,
+ *                                                     only `limit` of them are kept (FIFO: the last ones; LIFO: the first ones);
+ *                                                     the rest are dropped and not returned.
  */
 export type StackOptions = {
     /**
-     * Stack order. `'FIFO'` (default) or `'LIFO'`. Argument is case-insensitive.
+     * Stack order. `'FIFO'` (default) or `'LIFO'`. Case-insensitive at runtime.
      */
     type?: ('FIFO' | 'LIFO');
     /**
@@ -17,23 +22,31 @@ export type StackOptions = {
     limit?: number | false;
     /**
      * Behaviour when the limit is reached:
-     *    - `'full'`:   stop accepting new values once the stack is full.
-     *    - `'update'`: drop the oldest items to make room; the evicted items are returned from `push`.
+     *    - `'full'`:   stop accepting new values once the stack is full; extra values are dropped.
+     *    - `'update'`: evict the next-out items to make room for incoming ones
+     *      (FIFO: the oldest items; LIFO: the most recently pushed items).
+     *      The evicted items are returned from `push`.
+     *    In both modes, when a single `push` brings more values than `limit`,
+     *    only `limit` of them are kept (FIFO: the last ones; LIFO: the first ones);
+     *    the rest are dropped and not returned.
      */
     onLimit?: ('full' | 'update');
 };
 export type Stack = {
     /**
      *   Insert data into the stack. Accepts a single value or an array of values.
-     *   - With `onLimit: 'update'`: returns the evicted items (a single value if one was evicted, an array if several, or `[]` if no eviction was needed).
-     *   - With `onLimit: 'full'`:   returns `undefined` when the input would overflow the limit.
-     *   - Otherwise:                returns `undefined`.
+     *   An array is always spread into separate items; to store an array as one item, wrap it: `push([[1, 2]])`.
+     *   - With `onLimit: 'update'`: returns the evicted item (a single value if one was evicted, an array if several),
+     *                               `[]` if the push filled the stack exactly to the limit, or `undefined` while under the limit.
+     *   - With `onLimit: 'full'`:   always returns `undefined`; values that do not fit are dropped.
+     *   - Without a limit:          returns `undefined`.
      */
     push: (vals: any | any[]) => any | any[] | undefined;
     /**
      *   Remove and return data from the stack.
      *   - `n = 1` (default): returns a single value, or `undefined` if the stack is empty.
-     *   - `n > 1`:          returns an array of up to `n` values in pull order.
+     *   - `n > 1`:          removes up to `n` items and returns them as an array in pull order.
+     *                       `null` and `undefined` items are removed but left out of the returned array.
      *   - `skip` items are removed first and discarded.
      */
     pull: (n?: number, skip?: number) => any | any[];
@@ -45,6 +58,7 @@ export type Stack = {
      *   Return the next value(s) without removing them. Does not modify the stack.
      *   - `n = 1` (default): returns a single value, or `undefined` if the stack is empty.
      *   - `n > 1`:          returns an array of up to `n` values in pull order.
+     *                       `null` and `undefined` items are left out of the returned array.
      *   - `skip` walks past elements without returning them.
      */
     peek: (n?: number, skip?: number) => any | any[];
@@ -65,7 +79,7 @@ export type Stack = {
      */
     reset: () => true;
     /**
-     * Returns a shallow copy of the stack contents.
+     * Returns a shallow copy of the stack contents. The last element is the next one out.
      */
     debug: () => any[];
 };
@@ -73,13 +87,16 @@ export type Stack = {
  * @typedef {Object} Stack
  * @property {(vals: any|any[]) => any|any[]|undefined} push
  *   Insert data into the stack. Accepts a single value or an array of values.
- *   - With `onLimit: 'update'`: returns the evicted items (a single value if one was evicted, an array if several, or `[]` if no eviction was needed).
- *   - With `onLimit: 'full'`:   returns `undefined` when the input would overflow the limit.
- *   - Otherwise:                returns `undefined`.
+ *   An array is always spread into separate items; to store an array as one item, wrap it: `push([[1, 2]])`.
+ *   - With `onLimit: 'update'`: returns the evicted item (a single value if one was evicted, an array if several),
+ *                               `[]` if the push filled the stack exactly to the limit, or `undefined` while under the limit.
+ *   - With `onLimit: 'full'`:   always returns `undefined`; values that do not fit are dropped.
+ *   - Without a limit:          returns `undefined`.
  * @property {(n?: number, skip?: number) => any|any[]} pull
  *   Remove and return data from the stack.
  *   - `n = 1` (default): returns a single value, or `undefined` if the stack is empty.
- *   - `n > 1`:          returns an array of up to `n` values in pull order.
+ *   - `n > 1`:          removes up to `n` items and returns them as an array in pull order.
+ *                       `null` and `undefined` items are removed but left out of the returned array.
  *   - `skip` items are removed first and discarded.
  * @property {(n?: number, skip?: number) => any|any[]} pullReverse
  *   Same as `pull`, but the returned array is reversed.
@@ -87,13 +104,14 @@ export type Stack = {
  *   Return the next value(s) without removing them. Does not modify the stack.
  *   - `n = 1` (default): returns a single value, or `undefined` if the stack is empty.
  *   - `n > 1`:          returns an array of up to `n` values in pull order.
+ *                       `null` and `undefined` items are left out of the returned array.
  *   - `skip` walks past elements without returning them.
  * @property {(n?: number, skip?: number) => any|any[]} peekReverse
  *   Same as `peek`, but the returned array is reversed.
  * @property {() => number}   getSize   Returns the current size of the stack.
  * @property {() => boolean}  isEmpty   Returns `true` if the stack is empty.
  * @property {() => true}     reset     Empties the stack. Always returns `true`.
- * @property {() => any[]}    debug     Returns a shallow copy of the stack contents.
+ * @property {() => any[]}    debug     Returns a shallow copy of the stack contents. The last element is the next one out.
  */
 /**
  * Create a FIFO or LIFO stack with an optional size limit.
