@@ -2,3 +2,5 @@
 .gitignore
 package-lock.json
 test
+coverage
+scripts
