@@ -2,6 +2,18 @@
 
 
 
+### 3.0.2 ( 2026-10-13)
+- [x] Bug fix: TypeScript types for CommonJS consumers. `require` now gets its own `dist/stack.d.cts` (`export =`), so `import stack = require(...)` type-checks under `node16`/`nodenext`/`node10`. Types `stack.Stack` and `stack.StackOptions` are available in CJS too;
+- [x] Bug fix: with `onLimit: 'update'`, falsy evicted values (`0`, `''`, `false`, `null`) are now returned from `push` instead of `undefined`;
+- [x] Package.json: `exports` splits `import` and `require` conditions, each with its own `types`. Top-level `types` points to `dist/stack.d.cts`;
+- [x] Package.json: `prepublishOnly` script builds, then runs the source and the dist tests before every publish;
+- [x] DX: `scripts/build-cjs-types.js` generates `dist/stack.d.cts` from `dist/stack.d.ts` as part of `npm run build:types`;
+- [x] Tests: falsy eviction covered for both FIFO and LIFO;
+- [x] Tests: the full test suite now also runs against the published builds (`dist/stack.esm.mjs`, `dist/stack.cjs`, `dist/stack.umd.js`) with `npm run test:dist`, plus checks that the `exports` map resolves to the right files;
+- [x] Packaging: `coverage` and `scripts` folders excluded from the npm package;
+
+
+
 ### 3.0.1 ( 2026-07-25)
 - [x] Bug fix: pushing a single (non-array) value into a limited stack with `onLimit: 'full'` no longer throws;
 - [x] Bug fix: `peek(1, skip)` now honors the `skip` argument (previously it was silently ignored);
