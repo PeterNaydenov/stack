@@ -1,17 +1,22 @@
 {
   "name": "@peter.naydenov/stack",
   "description": "Build stacks. FIFO and LIFO.",
-  "version": "3.0.1",
+  "version": "3.0.2",
   "license": "MIT",
   "author": "Peter Naydenov",
   "main": "./dist/stack.umd.js",
   "type": "module",
-  "types": "./dist/stack.d.ts",
+  "types": "./dist/stack.d.cts",
   "exports": {
     ".": {
-      "types": "./dist/stack.d.ts",
-      "import": "./dist/stack.esm.mjs",
-      "require": "./dist/stack.cjs",
+      "import": {
+        "types": "./dist/stack.d.ts",
+        "default": "./dist/stack.esm.mjs"
+      },
+      "require": {
+        "types": "./dist/stack.d.cts",
+        "default": "./dist/stack.cjs"
+      },
       "default": "./dist/stack.umd.js"
     },
     "./package.json": "./package.json",
@@ -20,9 +25,11 @@
   },
   "scripts": {
     "test": "mocha test",
+    "test:dist": "mocha test/dist",
     "cover": "c8 mocha test",
-    "build:types": "tsc --project tsconfig.json && node -e \"require('fs').renameSync('dist/index.d.ts', 'dist/stack.d.ts')\"",
-    "build": "npm run build:types && rollup -c"
+    "build:types": "tsc --project tsconfig.json && node -e \"require('fs').renameSync('dist/index.d.ts', 'dist/stack.d.ts')\" && node scripts/build-cjs-types.js",
+    "build": "npm run build:types && rollup -c",
+    "prepublishOnly": "npm run build && npm test && npm run test:dist"
   },
   "repository": {
     "type": "git",
